@@ -84,7 +84,11 @@ function UploadBill({ onRead }) {
           {loading && <span className="spinner" aria-hidden="true" />}
           {loading ? "Reading bill…" : "Read bill"}
         </button>
-        {loading && <p className="hint center">This usually takes 5–15 seconds.</p>}
+        {loading && (
+          <p className="hint center">
+            This usually takes 5–15 seconds, or up to a minute if the app hasn't been used for a while.
+          </p>
+        )}
       </form>
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
