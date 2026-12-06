@@ -1,9 +1,3 @@
-export const FLOORS = [
-  ["ground", "Ground floor"],
-  ["first", "First floor"],
-  ["second", "Second floor"],
-];
-
 const num = (value) => Number(value) || 0;
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 
@@ -11,21 +5,26 @@ export function canSplit(bill) {
   return num(bill.energyCharges) > 0 && num(bill.netBilledUnits) > 0 && num(bill.payableAmount) > 0;
 }
 
-// Splits the bill between the three floors.
-// - Each floor pays its own meter's units at the bill's energy rate.
-// - Units the main meter billed that no floor meter recorded are the shared
-//   water pump, split equally, after first using up any units carried in.
+// Splits the bill between the floors. Each floor is { id, units, roomsInUse }.
+// - Each occupied floor pays its own meter's units at the bill's energy rate.
+//   A floor with no rooms in use is empty: it pays nothing, and any units its
+//   meter shows are left for the shared water pump.
+// - Units the main meter billed that no occupied floor's meter recorded are
+//   the shared water pump, split equally between occupied floors, after first
+//   using up any units carried in.
 // - When the floor meters add up to more than the main meter, there is no
 //   water this month and the extra units are carried to the next bill.
-// - Taxes and charges are split equally; any amount above what's payable is
-//   given back 1:1:2 (ground:first:second).
+// - Taxes and fixed charges, and any amount above what's payable (given back
+//   as a discount), are split by the number of rooms in use on each floor.
 export function splitBill(bill, floors, carryInUnits) {
   const units = num(bill.netBilledUnits);
   const energy = num(bill.energyCharges);
   const rate = energy / units;
 
-  const floorUnits = Object.fromEntries(FLOORS.map(([key]) => [key, Math.max(num(floors[key]), 0)]));
-  const floorTotal = sum(Object.values(floorUnits));
+  const occupied = floors.filter((f) => num(f.roomsInUse) > 0);
+  const floorUnits = (f) => (num(f.roomsInUse) > 0 ? Math.max(num(f.units), 0) : 0);
+  const floorTotal = sum(floors.map(floorUnits));
+  const roomsInUse = sum(occupied.map((f) => num(f.roomsInUse)));
   const carryIn = Math.max(num(carryInUnits), 0);
 
   const unmetered = Math.max(units - floorTotal, 0);
@@ -41,22 +40,29 @@ export function splitBill(bill, floors, carryInUnits) {
     num(bill.fppaSurcharge) +
     num(bill.otherCharges);
 
-  const waterShare = (waterUnits * rate) / 3;
-  const taxShare = taxes / 3;
+  const waterShare = occupied.length ? (waterUnits * rate) / occupied.length : 0;
 
   // Compared with what the bill itself charges, so carried units don't count as overcharge.
   const overcharge = Math.max(energy + taxes - num(bill.payableAmount), 0);
-  const discounts = { ground: overcharge / 4, first: overcharge / 4, second: overcharge / 2 };
 
-  const floorsOut = FLOORS.map(([key, label]) => {
-    const energyCost = floorUnits[key] * rate;
+  const floorsOut = floors.map((f) => {
+    const isOccupied = num(f.roomsInUse) > 0;
+    const weight = isOccupied && roomsInUse ? num(f.roomsInUse) / roomsInUse : 0;
+    const energyCost = floorUnits(f) * rate;
+    const taxShare = taxes * weight;
+    const discount = overcharge * weight;
+    const water = isOccupied ? waterShare : 0;
     return {
-      key,
-      label,
-      units: floorUnits[key],
+      id: f.id,
+      occupied: isOccupied,
+      units: floorUnits(f),
+      roomsInUse: num(f.roomsInUse),
+      weight,
       energyCost,
-      discount: discounts[key],
-      share: energyCost + waterShare + taxShare - discounts[key],
+      waterShare: water,
+      taxShare,
+      discount,
+      share: isOccupied ? energyCost + water + taxShare - discount : 0,
     };
   });
 
@@ -64,13 +70,13 @@ export function splitBill(bill, floors, carryInUnits) {
     rate,
     taxes,
     floorTotal,
+    roomsInUse,
+    occupiedCount: occupied.length,
     carryIn,
     carryUsed,
     waterUnits,
     newExtraUnits,
     carryOutUnits,
-    waterShare,
-    taxShare,
     overcharge,
     floors: floorsOut,
     totalShares: sum(floorsOut.map((f) => f.share)),
