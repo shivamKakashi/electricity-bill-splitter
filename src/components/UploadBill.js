@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { request } from "../api";
 
-const load = (key, fallback) => {
+const PROVIDER_IDS = ["auto", "gemini", "groq", "claude"];
+
+// The first version of the site saved this with quotes around it ("auto" in
+// JSON), so strip them, and fall back to auto for anything unrecognised.
+const loadProvider = () => {
   try {
-    return localStorage.getItem(key) || fallback;
+    const saved = (localStorage.getItem("provider") || "").replace(/"/g, "");
+    return PROVIDER_IDS.includes(saved) ? saved : "auto";
   } catch {
-    return fallback;
+    return "auto";
   }
 };
 
@@ -13,7 +18,7 @@ const load = (key, fallback) => {
 function UploadBill({ onRead }) {
   const [file, setFile] = useState(null);
   const [providers, setProviders] = useState([]);
-  const [provider, setProvider] = useState(() => load("provider", "auto"));
+  const [provider, setProvider] = useState(loadProvider);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
