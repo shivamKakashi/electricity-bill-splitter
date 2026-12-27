@@ -45,7 +45,7 @@ function UploadBill({ onRead }) {
     formData.append("provider", provider);
 
     try {
-      await onRead(await request("/upload-bill", { method: "POST", body: formData }));
+      await onRead(await request("/upload-bill", { method: "POST", body: formData, repeatable: true }));
     } catch (err) {
       setError(err.message || "Could not read the bill. Please try again.");
     } finally {

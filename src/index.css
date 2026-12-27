@@ -1277,3 +1277,18 @@ a.btn {
     display: none;
   }
 }
+
+/* Shown while requests are waiting to be retried */
+.busy-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 50;
+  width: min(92vw, 460px);
+  transform: translateX(-50%);
+}
+
+.busy-notice .alert {
+  margin: 0;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}

@@ -22,7 +22,9 @@ export function AuthProvider({ children }) {
     if (!getToken()) return;
     request("/auth/me")
       .then((result) => setUser(result.user))
-      .catch(() => logout())
+      // An expired login is already handled by the unauthorized handler. Anything
+      // else is a connection problem, so keep the login for the next visit.
+      .catch(() => {})
       .finally(() => setChecking(false));
   }, [logout]);
 
@@ -37,7 +39,7 @@ export function AuthProvider({ children }) {
       checking,
       logout,
       login: async (email, password) =>
-        startSession(await request("/auth/login", { method: "POST", json: { email, password } })),
+        startSession(await request("/auth/login", { method: "POST", json: { email, password }, repeatable: true })),
       signup: async (name, email, password) =>
         startSession(await request("/auth/signup", { method: "POST", json: { name, email, password } })),
     }),

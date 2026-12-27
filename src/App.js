@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { setRetryHandler } from "./api";
 import { AuthProvider, useAuth } from "./auth";
 import { Logo, ThemePicker } from "./components/Brand";
 import AuthPage from "./pages/AuthPage";
@@ -8,6 +10,23 @@ import PropertyForm from "./pages/PropertyForm";
 import PropertyPage from "./pages/PropertyPage";
 import BillPage from "./pages/BillPage";
 import SharePage from "./pages/SharePage";
+
+function BusyNotice() {
+  const [retrying, setRetrying] = useState(0);
+  useEffect(() => {
+    setRetryHandler(setRetrying);
+    return () => setRetryHandler(() => {});
+  }, []);
+  return (
+    <div className="busy-notice" role="status">
+      {retrying > 0 && (
+        <p className="alert alert-info">
+          <span className="spinner" aria-hidden="true" /> The server is busy. Trying again automatically, please keep this page open.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Layout() {
   const { user, logout } = useAuth();
@@ -69,6 +88,7 @@ function NotFound() {
 function App() {
   return (
     <BrowserRouter>
+      <BusyNotice />
       <AuthProvider>
         <Routes>
           <Route index element={<Home />} />
